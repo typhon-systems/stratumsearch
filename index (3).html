@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stratum Search — Typhon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400&family=Lora:wght@300;400&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #1A1A1A;
+  --surface-alt: #2A2A2A;
+  --text: #F8F8F8;
+  --text-dim: #A0A0A0;
+  --text-muted: #5A5A5A;
+  --accent: #4A6FA5;
+  --accent-border: rgba(74,111,165,0.4);
+  --logo-primary: #EAEAEA;
+  --border: rgba(255,255,255,0.06);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  font-weight: 300;
+  letter-spacing: 0.03em;
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+  opacity: 0;
+  animation: fadeIn 800ms var(--ease) 80ms forwards;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+#canvas-bg { position: fixed; inset: 0; z-index: 0; opacity: 0.15; pointer-events: none; }
+
+/* ── Search bar ── */
+.search-form { width: 100%; max-width: 580px; display: flex; }
+.search-input {
+  flex: 1;
+  background: var(--surface-alt);
+  border: 1px solid var(--border); border-right: none;
+  border-radius: 3px 0 0 3px;
+  padding: 0.85rem 1.2rem;
+  font-family: 'Inter', sans-serif; font-weight: 300; font-size: 0.88rem;
+  color: var(--text); letter-spacing: 0.04em;
+  outline: none; caret-color: var(--accent);
+  transition: border-color 200ms var(--ease), box-shadow 200ms var(--ease);
+}
+.search-input::placeholder { color: var(--text-muted); letter-spacing: 0.06em; }
+.search-input:focus { border-color: var(--accent-border); box-shadow: 0 0 0 1px var(--accent-border); }
+.search-input:focus + .search-btn { border-color: var(--accent-border); }
+.search-btn {
+  background: var(--surface-alt);
+  border: 1px solid var(--border); border-radius: 0 3px 3px 0;
+  padding: 0.85rem 1.25rem;
+  color: var(--text-muted); font-family: 'Inter', sans-serif; font-weight: 300;
+  font-size: 0.78rem; letter-spacing: 0.1em; cursor: pointer;
+  display: flex; align-items: center; gap: 0.5rem; white-space: nowrap;
+  transition: color 200ms var(--ease), border-color 200ms var(--ease), background 200ms var(--ease);
+}
+.search-btn:hover { color: var(--accent); background: rgba(74,111,165,0.07); border-color: var(--accent-border); }
+.search-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ════ HOME ════ */
+#view-home {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 100vh; padding: 3rem 1.5rem;
+}
+#view-home.hidden { display: none; }
+
+.identifier {
+  position: absolute; top: 2.8rem; left: 50%; transform: translateX(-50%);
+  font-family: 'Lora', serif; font-weight: 300; font-size: 0.72rem;
+  color: var(--accent); letter-spacing: 0.18em; opacity: 0.85; white-space: nowrap;
+}
+.logo-block { text-align: left; margin-bottom: 2.8rem; }
+.logo-stratum {
+  font-family: 'Lora', serif; font-weight: 300;
+  font-size: clamp(4.5rem, 11vw, 8rem);
+  color: var(--logo-primary); letter-spacing: 0.08em; line-height: 1;
+  display: block; user-select: none;
+}
+.logo-search {
+  font-family: 'Inter', sans-serif; font-weight: 300;
+  font-size: clamp(0.72rem, 1.5vw, 0.88rem);
+  color: var(--accent); letter-spacing: 0.3em; text-transform: uppercase;
+  margin-top: 0.45rem; margin-left: 0.25rem; display: block; user-select: none;
+}
+.system-line { font-size: 0.78rem; color: var(--text-dim); letter-spacing: 0.06em; margin-bottom: 3rem; text-align: center; }
+.search-divider {
+  width: 100%; max-width: 580px; height: 1px;
+  background: var(--border); margin-top: 2.4rem; position: relative;
+}
+.search-divider::after {
+  content: ''; position: absolute; left: 0; top: 0;
+  height: 1px; width: 2.5rem; background: var(--accent); opacity: 0.5;
+}
+.meta {
+  position: absolute; bottom: 2.4rem; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 2.4rem; align-items: center; white-space: nowrap;
+}
+.meta-item { font-size: 0.65rem; color: var(--text-muted); letter-spacing: 0.14em; text-transform: uppercase; }
+.meta-sep  { width: 1px; height: 10px; background: var(--border); }
+
+/* ════ RESULTS ════ */
+#view-results { position: relative; z-index: 1; display: none; flex-direction: column; min-height: 100vh; }
+#view-results.visible { display: flex; }
+
+.results-header {
+  display: flex; align-items: center; gap: 2rem;
+  padding: 1.5rem 2.8rem;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; background: var(--bg); z-index: 100;
+}
+.results-logo { display: flex; flex-direction: column; line-height: 1; flex-shrink: 0; cursor: pointer; }
+.results-logo-s { font-family: 'Lora', serif; font-weight: 300; font-size: 1.45rem; color: var(--logo-primary); letter-spacing: 0.1em; user-select: none; }
+.results-logo-sub { font-family: 'Inter', sans-serif; font-weight: 300; font-size: 0.52rem; color: var(--accent); letter-spacing: 0.28em; text-transform: uppercase; margin-left: 0.1rem; user-select: none; }
+.results-header .search-form { flex: 1; max-width: 620px; }
+.results-header .search-input { padding: 0.65rem 1rem; font-size: 0.84rem; }
+.results-header .search-btn  { padding: 0.65rem 1rem; }
+
+.results-body { padding: 2rem 2.8rem 4rem; flex: 1; }
+.results-status { font-size: 0.68rem; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 1.4rem; }
+.results-status .query-echo { color: var(--text-dim); }
+
+
+/* ════ WIKIPEDIA RESULTS ════ */
+.results-list {
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.result-card {
+  display: block;
+  background: #1f1f1f;
+  border: 1px solid rgba(255,255,255,0.05);
+  border-radius: 3px;
+  padding: 1rem 1.2rem;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 180ms var(--ease), background 180ms var(--ease), transform 180ms var(--ease);
+}
+.result-card:hover {
+  border-color: rgba(74,111,165,0.28);
+  background: rgba(74,111,165,0.045);
+  transform: translateY(-2px);
+}
+.result-title {
+  color: #C4D4EC;
+  font-size: 0.9rem;
+  font-weight: 300;
+  letter-spacing: 0.035em;
+  margin-bottom: 0.3rem;
+}
+.result-url {
+  color: var(--accent);
+  font-size: 0.66rem;
+  letter-spacing: 0.075em;
+  margin-bottom: 0.5rem;
+  opacity: 0.9;
+  word-break: break-all;
+}
+.result-snippet {
+  color: #888;
+  font-size: 0.8rem;
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+}
+.result-empty,
+.result-loading,
+.result-error {
+  max-width: 760px;
+  border: 1px solid rgba(255,255,255,0.05);
+  background: rgba(255,255,255,0.015);
+  border-radius: 3px;
+  padding: 1.2rem;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+</style>
+</head>
+<body>
+
+<canvas id="canvas-bg"></canvas>
+
+<!-- HOME -->
+<main id="view-home">
+  <span class="identifier">Typhon.</span>
+  <div class="logo-block">
+    <span class="logo-stratum">STRATUM</span>
+    <span class="logo-search">Search</span>
+  </div>
+  <p class="system-line">query resolution built for deterministic retrieval</p>
+  <form class="search-form" id="home-form" method="GET" action="">
+    <input class="search-input" id="home-input" name="q" type="text"
+      placeholder="Enter query" autocomplete="off" spellcheck="false"
+      autocorrect="off" autocapitalize="off" aria-label="Search query">
+    <button class="search-btn" type="submit">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </form>
+  <div class="search-divider"></div>
+  <div class="meta">
+    <span class="meta-item">Stratum v0.9</span>
+    <div class="meta-sep"></div>
+    <span class="meta-item">Typhon Systems</span>
+  </div>
+</main>
+
+<!-- RESULTS -->
+<section id="view-results">
+  <header class="results-header">
+    <div class="results-logo" id="back-home" role="button" tabindex="0" aria-label="Return home">
+      <span class="results-logo-s">STRATUM</span>
+      <span class="results-logo-sub">Search</span>
+    </div>
+    <form class="search-form" id="results-form" method="GET" action="">
+      <input class="search-input" id="results-input" name="q" type="text"
+        placeholder="Enter query" autocomplete="off" spellcheck="false"
+        autocorrect="off" autocapitalize="off" aria-label="Search query">
+      <button class="search-btn" type="submit">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </form>
+  </header>
+  <div class="results-body">
+    <div class="results-status" id="results-status"></div>
+    <div id="results-list" class="results-list"></div>
+  </div>
+</section>
+
+<script>
+const viewHome     = document.getElementById('view-home');
+const viewResults  = document.getElementById('view-results');
+const homeForm     = document.getElementById('home-form');
+const resultsForm  = document.getElementById('results-form');
+const homeInput    = document.getElementById('home-input');
+const resultsInput = document.getElementById('results-input');
+const statusEl     = document.getElementById('results-status');
+const resultsList  = document.getElementById('results-list');
+const backBtn      = document.getElementById('back-home');
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+    .replace(/'/g,'&#039;');
+}
+
+function getQuery() {
+  return new URLSearchParams(window.location.search).get('q') || '';
+}
+
+function setQuery(q) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('q', q);
+  history.pushState({ q }, '', url);
+}
+
+function showHome() {
+  viewHome.classList.remove('hidden');
+  viewResults.classList.remove('visible');
+  history.replaceState(null, '', window.location.pathname);
+  homeInput.value = '';
+  resultsInput.value = '';
+  resultsList.innerHTML = '';
+  statusEl.innerHTML = '';
+  setTimeout(() => homeInput.focus(), 50);
+}
+
+function showResults(q) {
+  viewHome.classList.add('hidden');
+  viewResults.classList.add('visible');
+  resultsInput.value = q;
+  statusEl.innerHTML = `results for <span class="query-echo">${esc(q)}</span>`;
+  window.scrollTo(0, 0);
+}
+
+async function searchWikipedia(q) {
+  showResults(q);
+  resultsList.innerHTML = '<div class="result-loading">loading results</div>';
+
+  const endpoint = 'https://en.wikipedia.org/w/rest.php/v1/search/page?q=' +
+    encodeURIComponent(q) + '&limit=12';
+
+  try {
+    const response = await fetch(endpoint, {
+      headers: { 'Accept': 'application/json' }
+    });
+
+    if (!response.ok) throw new Error('Wikipedia API returned ' + response.status);
+
+    const data = await response.json();
+    const pages = Array.isArray(data.pages) ? data.pages : [];
+
+    if (!pages.length) {
+      resultsList.innerHTML = '<div class="result-empty">no indexed results returned</div>';
+      return;
+    }
+
+    resultsList.innerHTML = pages.map(page => {
+      const key = page.key || encodeURIComponent(page.title || '');
+      const title = page.title || key.replace(/_/g, ' ');
+      const description = page.description || page.excerpt || 'Wikipedia article';
+      const url = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(key).replace(/%2F/g, '/');
+
+      return `
+        <a class="result-card" href="${url}" target="_blank" rel="noopener noreferrer">
+          <div class="result-title">${esc(title)}</div>
+          <div class="result-url">en.wikipedia.org/wiki/${esc(key)}</div>
+          <div class="result-snippet">${esc(description)}</div>
+        </a>`;
+    }).join('');
+  } catch (err) {
+    console.error(err);
+    resultsList.innerHTML = '<div class="result-error">results unavailable — request blocked or service unreachable</div>';
+  }
+}
+
+function handleSearchSubmit(e, input) {
+  e.preventDefault();
+  const q = input.value.trim();
+  if (!q) return;
+  setQuery(q);
+  searchWikipedia(q);
+}
+
+homeForm.addEventListener('submit', e => handleSearchSubmit(e, homeInput));
+resultsForm.addEventListener('submit', e => handleSearchSubmit(e, resultsInput));
+backBtn.addEventListener('click', showHome);
+backBtn.addEventListener('keydown', e => e.key === 'Enter' && showHome());
+
+window.addEventListener('popstate', () => {
+  const q = getQuery().trim();
+  if (q) searchWikipedia(q);
+  else showHome();
+});
+
+const initialQuery = getQuery().trim();
+if (initialQuery) searchWikipedia(initialQuery);
+else showHome();
+
+/* ── Canvas ── */
+(function(){
+  const cv=document.getElementById('canvas-bg'),cx=cv.getContext('2d');
+  const N=48,D=160,SP=0.18; let W,H,ns;
+  function rsz(){ W=cv.width=innerWidth; H=cv.height=innerHeight; }
+  function mk(){ return{x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*SP,vy:(Math.random()-.5)*SP}; }
+  function init(){ rsz(); ns=Array.from({length:N},mk); }
+  function tick(){
+    cx.clearRect(0,0,W,H);
+    for(const n of ns){ n.x+=n.vx; n.y+=n.vy; if(n.x<0||n.x>W)n.vx*=-1; if(n.y<0||n.y>H)n.vy*=-1; }
+    for(let i=0;i<ns.length;i++) for(let j=i+1;j<ns.length;j++){
+      const a=ns[i],b=ns[j],dx=a.x-b.x,dy=a.y-b.y,d=Math.sqrt(dx*dx+dy*dy);
+      if(d<D){ cx.beginPath(); cx.moveTo(a.x,a.y); cx.lineTo(b.x,b.y); cx.strokeStyle=`rgba(74,111,165,${(1-d/D)*.4})`; cx.lineWidth=.6; cx.stroke(); }
+    }
+    for(const n of ns){ cx.beginPath(); cx.arc(n.x,n.y,1.2,0,Math.PI*2); cx.fillStyle='rgba(74,111,165,.5)'; cx.fill(); }
+    requestAnimationFrame(tick);
+  }
+  window.addEventListener('resize',rsz);
+  init(); tick();
+})();
+</script>
+</body>
+</html>
